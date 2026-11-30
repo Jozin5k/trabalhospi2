@@ -18,12 +18,17 @@ def _erro(codigo: str, mensagem: str, status: int, **extra):
 
 
 def create_app() -> Flask:
-    app = Flask(__name__)
+    # Serve o front-end (pasta static/) na mesma URL da API: no Render há um único serviço
+    app = Flask(__name__, static_folder="../static", static_url_path="")
     app.json.ensure_ascii = False   # acentos legíveis no JSON
     app.json.sort_keys = False
     app.register_blueprint(api)
 
     @app.get("/")
+    def pagina_inicial():
+        return app.send_static_file("index.html")
+
+    @app.get("/api")
     def raiz():
         return jsonify({
             "api": "Servidores do Poder Executivo Federal",

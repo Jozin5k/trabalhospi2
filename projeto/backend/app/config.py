@@ -45,6 +45,15 @@ ESPERA_VAGA_S = float(os.getenv("ESPERA_VAGA_S", "2"))          # espera por vag
 
 
 def conninfo(admin: bool = False) -> str:
+    # Deploy (Render + Neon): a conexão vem pronta em DATABASE_URL.
+    # DATABASE_URL_LEITURA (opcional) = usuário somente leitura usado pela API.
+    url_admin = os.getenv("DATABASE_URL", "")
+    url = url_admin if admin else (os.getenv("DATABASE_URL_LEITURA", "") or url_admin)
+    if url:
+        from psycopg.conninfo import make_conninfo
+        # connect_timeout maior: o Neon (plano grátis) pode estar "dormindo"
+        return make_conninfo(url, connect_timeout=10,
+                             application_name="etl" if admin else "api")
     usuario = ADMIN_DB_USER if admin else API_DB_USER
     senha = ADMIN_DB_PASSWORD if admin else API_DB_PASSWORD
     return (

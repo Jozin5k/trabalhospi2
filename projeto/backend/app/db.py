@@ -21,7 +21,8 @@ def obter_pool() -> ConnectionPool:
                     min_size=1,
                     max_size=config.DB_POOL_MAX,
                     timeout=config.DB_POOL_TIMEOUT,
-                    kwargs={"row_factory": dict_row, "autocommit": False},
+                    # prepare_threshold=None: compatível com o pooler (PgBouncer) do Neon
+                    kwargs={"row_factory": dict_row, "autocommit": False, "prepare_threshold": None},
                     # testa a conexão antes de entregar (banco pode ter reiniciado)
                     check=ConnectionPool.check_connection,
                     open=True,

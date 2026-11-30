@@ -6,7 +6,8 @@ Os limites abaixo protegem o servidor contra sobrecarga (ver relatório).
 import multiprocessing
 import os
 
-bind = "0.0.0.0:5000"
+# O Render informa a porta em $PORT; localmente continua 5000
+bind = f"0.0.0.0:{os.getenv('PORT', '5000')}"
 
 # gthread = cada worker atende várias requisições em threads (multi-threading)
 worker_class = "gthread"

@@ -268,7 +268,10 @@ def importar_arquivo(conn, nome_logico: str, abrir) -> int:
             return 0
 
         print(f"  > {nome_logico}: colunas mapeadas {sorted(mapa)}")
-        total, descartadas = 0, 0
+        total, descartadas, lidas = 0, 0, 0
+        # LIMITE_LINHAS (opcional): máximo de linhas por arquivo, para caber no
+        # plano grátis do Neon (0.5 GB). 0 = sem limite.
+        limite = int(os.getenv("LIMITE_LINHAS", "0") or 0)
         with conn.cursor() as cur:
             cur.execute(SQL_STAGING)
             lote = []
@@ -278,6 +281,9 @@ def importar_arquivo(conn, nome_logico: str, abrir) -> int:
                     descartadas += 1
                     continue
                 lote.append(registro)
+                lidas += 1
+                if limite and lidas >= limite:
+                    break
                 if len(lote) >= LOTE:
                     total += _gravar_lote(cur, lote, nome_logico)
                     lote.clear()
@@ -415,7 +421,10 @@ def main(pasta: str = PASTA_PADRAO) -> None:
                 conn.rollback()
                 print(f"  ! ERRO em {nome_logico}: {type(exc).__name__}: {exc}")
 
-        if not fontes and FONTE_AMOSTRA not in ja_importados:
+        # A amostra fictícia só serve para testes locais: em produção (DATABASE_URL)
+        # ou com GERAR_AMOSTRA=0 o banco nunca recebe dados inventados.
+        gerar_amostra = os.getenv("GERAR_AMOSTRA", "1") != "0" and not os.getenv("DATABASE_URL")
+        if gerar_amostra and not fontes and FONTE_AMOSTRA not in ja_importados:
             importar_amostra(conn)
             novos += 1
 
