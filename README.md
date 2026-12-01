@@ -65,7 +65,7 @@ Após a inicialização automática dos 3 contêineres:
 - **API Flask + Gunicorn (Back-end)**: [http://localhost:5000/api/saude](http://localhost:5000/api/saude)
 - **PostgreSQL (`db-server`)**: `localhost:5432` (banco `servidores`)
 
-> **Nota sobre a Base de Dados**: Coloque os arquivos `.csv` ou `.zip` baixados do Portal Brasileiro de Dados Abertos (`dados.gov.br`) em `projeto/db/dados/`. Caso a pasta esteja vazia na primeira execução, o ETL gera automaticamente uma amostra de 20.000 servidores para testes imediatos, substituindo-a assim que arquivos CSV reais forem adicionados.
+> **Nota sobre a Base de Dados**: Coloque os arquivos `.csv` ou `.zip` baixados do Portal Brasileiro de Dados Abertos (`dados.gov.br`) em `projeto/db/dados/`. Caso a pasta esteja vazia na primeira execução **local** (Docker Compose), o ETL gera automaticamente uma amostra fictícia de 20.000 servidores, apenas para testes imediatos. Essa amostra **nunca** é gerada quando a variável `DATABASE_URL` está definida (deploy), para que o banco de produção contenha somente dados reais.
 
 ---
 
@@ -93,6 +93,70 @@ python scripts/teste_sobrecarga.py http://localhost:5000 32 160
 # Aplicação Desktop (Adicional - sem Docker)
 python ../desktop/app_desktop.py
 ```
+
+---
+
+## Deploy (Render + Neon) — Trabalho do 4º Bimestre
+
+> **Autoria:** o deploy descrito nesta seção (Neon, Render e carga dos dados reais) é um trabalho **individual** de João Vitor Pereira (matrícula `171077`). A tabela da equipe acima se refere ao desenvolvimento original do projeto, feito em grupo no 3º bimestre.
+
+A aplicação publicada usa o **Render** para executar o backend e o **Neon** para hospedar o PostgreSQL.
+
+- **Aplicação pública:** https://servidores-federais.onrender.com
+- **Estado da API:** https://servidores-federais.onrender.com/api/saude (o campo `dados_ficticios` deve ser `false`)
+
+### Como as peças se ligam
+
+```text
+GitHub (este repositório) -> Render (build Docker + Gunicorn/Flask) -> Neon (PostgreSQL)
+                                          ^
+                                variável DATABASE_URL
+```
+
+O Flask serve o front-end (`projeto/backend/static/`) e a API no mesmo endereço, então o Render precisa de **um único serviço**. Já o banco fica no Neon e é acessado apenas pela variável de ambiente `DATABASE_URL`, cadastrada no painel do Render. **Nenhuma credencial está neste repositório.**
+
+### Configuração do serviço no Render
+
+| Campo | Valor |
+| :--- | :--- |
+| Tipo / linguagem | Web Service / Docker |
+| Dockerfile Path | `projeto/backend/Dockerfile` |
+| Docker Build Context Directory | `projeto/backend` |
+| Health Check Path | `/api/saude` |
+| Plano | Free |
+
+Variáveis de ambiente (valores sensíveis omitidos):
+
+| Variável | Valor | Para quê |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | *(string de conexão do Neon)* | Conexão com o PostgreSQL |
+| `PULAR_ETL` | `1` | Não reimportar dados a cada deploy |
+| `GUNICORN_WORKERS` | `2` | Cabe nos 512 MB do plano gratuito |
+| `MAX_BUSCAS_SIMULTANEAS` | `6` | Limite de buscas simultâneas por worker |
+
+### Configuração do banco no Neon
+
+1. Criar o projeto no Neon (PostgreSQL) e abrir o **SQL Editor**.
+2. Executar o conteúdo de `projeto/db/init/01_schema.sql` (tabelas, índices GIN com `pg_trgm` e a view `vw_servidor`).
+3. Usar a string de conexão **direta** (sem pooler), terminada em `?sslmode=require`.
+
+### Carga dos dados reais
+
+A carga foi feita uma única vez, a partir do computador local, apontando o ETL para o Neon:
+
+```powershell
+$env:DATABASE_URL  = "<string do Neon>"
+$env:PASTA_DADOS   = "C:\caminho\dados_etl"   # somente os 2 CSVs
+$env:LIMITE_LINHAS = "300000"                  # limite por arquivo (plano gratuito)
+py -m etl.importar
+```
+
+Foram usados os arquivos SIAPE de setembro/2026 (servidores ativos e aposentados), com 300.000 registros de cada um. O banco guarda apenas o CPF **mascarado**.
+
+### Limitações conhecidas
+
+- Os dados de aposentados não trazem UF, e parte dos ativos também não informa; por isso o filtro por UF só encontra registros que possuem esse campo.
+- No plano gratuito do Render o serviço hiberna após 15 minutos sem acesso, e o primeiro acesso depois disso pode levar cerca de 1 minuto.
 
 ---
 
