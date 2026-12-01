@@ -40,7 +40,7 @@ SIMILAR_LIMIT_MAX = _int("SIMILAR_LIMIT_MAX", 100)
 # Proteção contra sobrecarga
 RATE_LIMIT_REQUISICOES = _int("RATE_LIMIT_REQUISICOES", 120)   # por IP...
 RATE_LIMIT_JANELA_S = _int("RATE_LIMIT_JANELA_S", 60)          # ...nesta janela
-MAX_BUSCAS_SIMULTANEAS = _int("MAX_BUSCAS_SIMULTANEAS", 8)     # por worker
+MAX_BUSCAS_SIMULTANEAS = _int("MAX_BUSCAS_SIMULTANEAS", 6)     # por worker
 ESPERA_VAGA_S = float(os.getenv("ESPERA_VAGA_S", "2"))          # espera por vaga
 
 
